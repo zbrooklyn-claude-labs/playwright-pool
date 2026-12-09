@@ -1623,10 +1623,15 @@ async function cleanupAll() {
   poolEntries.clear();
   activeId = null;
 
-  // Clean up template
-  if (templateDir && fs.existsSync(templateDir)) {
-    try { fs.rmSync(templateDir, { recursive: true, force: true }); } catch {}
+  // Clean up templates. 12-03 fix: the single `templateDir` variable was replaced by the per-profile templateDirs map, so this line
+  // threw "templateDir is not defined" and "pool_close all" errored. Old lines, kept for the undo:
+  //   if (templateDir && fs.existsSync(templateDir)) { try { fs.rmSync(templateDir, { recursive: true, force: true }); } catch {} }
+  for (const dir of templateDirs.values()) {
+    if (dir && fs.existsSync(dir)) {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+    }
   }
+  templateDirs.clear();
 
   log('Cleanup complete.');
 }
@@ -1900,9 +1905,23 @@ async function shutdown() {
   process.exit(0);
 }
 
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
-process.on('exit', () => {
+// --- Death log (12-08, BR-0494): why and when this server ended, one JSON line per event in ~/.playwright-pool/server-deaths.log ---
+// A hard kill (taskkill /F, Stop-Process) runs no code, so every start is logged too: a start with no later end line and a dead pid was killed from outside.
+function deathLog(kind, detail = {}) {
+  try {
+    fs.appendFileSync(path.join(HOME, '.playwright-pool', 'server-deaths.log'),
+      JSON.stringify({ at: new Date().toISOString(), pid: process.pid, ppid: process.ppid, session: SESSION_ID, kind, uptimeS: Math.round(process.uptime()), ...detail }) + '\n');
+  } catch {}
+}
+deathLog('start');
+process.on('uncaughtException', (e) => { deathLog('uncaughtException', { message: String((e && e.stack) || e).slice(0, 800) }); process.exit(1); });
+process.on('unhandledRejection', (e) => { deathLog('unhandledRejection', { message: String((e && e.stack) || e).slice(0, 800) }); process.exit(1); });
+process.stdin.once('close', () => deathLog('stdin-closed'));
+
+process.on('SIGINT', () => { deathLog('signal', { signal: 'SIGINT' }); shutdown(); });
+process.on('SIGTERM', () => { deathLog('signal', { signal: 'SIGTERM' }); shutdown(); });
+process.on('exit', (code) => {
+  deathLog('exit', { code });
   // Sync cleanup for any remaining temp dirs (best effort)
   try {
     const entries = fs.readdirSync(POOL_DIR);
