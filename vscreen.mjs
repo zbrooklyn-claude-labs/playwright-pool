@@ -15,7 +15,10 @@ export function windowPositionArgs(cfgPath, env = process.env) {
     if (!c || c.active !== true) return [];
     const x = Number(c.x), y = Number(c.y), w = Number(c.width), h = Number(c.height);
     if (![x, y, w, h].every(Number.isFinite)) return [];
-    return [`--window-position=${Math.round(x) + MARGIN},${Math.round(y) + MARGIN}`];
+    // Chrome reads --window-position in scaled desktop units (the 150% main screen counts as 2560 wide, not 3840), so the startup script writes dipX/dipY; without them (one scale everywhere) real pixels are right. 12-09 measured: pixel 3880 landed at 5160.
+    const dx = Number(c.dipX), dy = Number(c.dipY);
+    const px = Number.isFinite(dx) && c.dipX !== null ? dx : x, py = Number.isFinite(dy) && c.dipY !== null ? dy : y;
+    return [`--window-position=${Math.round(px) + MARGIN},${Math.round(py) + MARGIN}`];
   } catch {
     return [];
   }
