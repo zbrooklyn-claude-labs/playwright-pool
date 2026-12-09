@@ -11,7 +11,7 @@ const MARGIN = 40;
 export function windowPositionArgs(cfgPath, env = process.env) {
   if (env.VSCREEN_OFF === '1') return [];
   try {
-    const c = JSON.parse(fs.readFileSync(cfgPath || path.join(os.homedir(), '.claude', 'virtual-screen.json'), 'utf8').replace(/^FEFF/, ''));
+    const c = JSON.parse(fs.readFileSync(cfgPath || path.join(os.homedir(), '.claude', 'virtual-screen.json'), 'utf8').replace(/^﻿/, ''));
     if (!c || c.active !== true) return [];
     const x = Number(c.x), y = Number(c.y), w = Number(c.width), h = Number(c.height);
     if (![x, y, w, h].every(Number.isFinite)) return [];
