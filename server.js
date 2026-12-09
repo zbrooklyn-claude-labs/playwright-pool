@@ -9,6 +9,7 @@
 
 import crypto from 'crypto';
 import fs from 'fs';
+import { windowPositionArgs } from './vscreen.mjs';   // BR-0502 (Edward 12-09): pool browsers open on the virtual second screen
 import net from 'net';
 import os from 'os';
 import path from 'path';
@@ -1321,6 +1322,7 @@ async function handlePoolLaunch(params) {
           '--disable-blink-features=AutomationControlled',
           `--remote-debugging-port=${cdpPort}`,
           ...WINDOW_STATE_ARGS,
+          ...windowPositionArgs(),
           ...LEAK_CHECK_ARGS,
         ],
       });
@@ -1370,6 +1372,7 @@ async function handlePoolLaunch(params) {
         '--disable-blink-features=AutomationControlled',
         `--remote-debugging-port=${cdpPort}`,
         ...WINDOW_STATE_ARGS,
+        ...windowPositionArgs(),
         ...LEAK_CHECK_ARGS,
       ],
     };
